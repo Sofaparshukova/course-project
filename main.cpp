@@ -1,92 +1,115 @@
-#include "src/base_product.hpp"
-#include "src/dairy_product.hpp"
-#include "src/meat_product.hpp"
-#include "src/kefir_product.hpp"
-#include "src/rubles.hpp"
-#include "src/money_utils.hpp"
-#include "src/kitchen_catalog.hpp"
-
+#include "src/loan.hpp"
+#include "src/payment_variant.hpp"
+#include "src/kitchen_manager.hpp"
 #include <iostream>
-#include <memory>
 #include <vector>
+#include <variant>
 #include <windows.h>
 
 using namespace kitchen;
-// Поиск продукта по имени
-BaseProduct* FindProduct(std::vector<std::unique_ptr<BaseProduct>>& products, std::string_view name) {
-    for (auto& p : products) {
-        if (p->GetName() == name) return p.get();
-    }
-    return nullptr;
-}
-
-// Поиск продукта по ID
-BaseProduct* FindProduct(std::vector<std::unique_ptr<BaseProduct>>& products, int id) {
-    for (auto& p : products) {
-        if (p->GetId() == id) return p.get();
-    }
-    return nullptr;
-}
-// Дружественный оператор 
-std::ostream& operator<<(std::ostream& out, const BaseProduct& product) {
-    return out << product.Describe(); 
-}
-
 
 int main() {
     SetConsoleCP(1251);
     SetConsoleOutputCP(1251);
 
-    std::cout << "ЛАБА 6. Часть 1 - Статический полиморфизм\n\n";
+    std::cout << "ЛАБА 7. Часть 1 - Контейнеры, алгоритмы, лямбды\n\n";
 
-    // 1. Раннее и позднее связывание
-    std::cout << "1. Перегрузка функций (поиск)\n";
-    auto milk = std::make_unique<DairyProduct>("Молоко", 2.0, "3.2%");
-    auto beef = std::make_unique<MeatProduct>("Говядина", 1.5, "Россия");
-    auto yogurt = std::make_unique<DairyProduct>("Йогурт", 1.0, "2.5%");
+     KitchenManager manager;
+    manager.AddLoan({ "Иванов", "Молоко", 0, true });
+    manager.AddLoan({ "Петров", "Кефир", 12, false });
+    manager.AddLoan({ "Сидорова", "Сыр", 40, false });
+    manager.AddLoan({ "Козлов", "Мясо", 2, false });
 
-    std::vector<std::unique_ptr<BaseProduct>> products;
-    products.push_back(std::move(milk));
-    products.push_back(std::move(beef));
-    products.push_back(std::move(yogurt));
-
-    std::cout << "  Поиск по имени 'Говядина': " << FindProduct(products, "Говядина")->GetName() << "\n";
-    std::cout << "  Поиск по ID 2: " << FindProduct(products, 2)->GetName() << "\n";
-
-    // 2. Перегрузка операторов
-    std::cout << "\n2. Перегрузка операторов\n";
-    Rubles fine{ 10 };       // 10 руб.
-    Rubles deposit{ 250, 50 }; // 250 руб. 50 коп.
-    Rubles total = fine * 12 + deposit;
-    total += Rubles{ 0, 99 };
-
-    std::cout << "  Итог: " << total << "\n";
-    std::cout << std::boolalpha;
-    std::cout << "  fine < deposit: " << (fine < deposit) << "\n";
-    std::cout << "  fine == Rubles{10}: " << (fine == Rubles{ 10, 0 }) << "\n";
-
-    // 3. Дружественный оператор вывода
-    std::cout << "\n3. Вывод иерархии через <<\n";
-    for (const auto& p : products) {
-        std::cout << "  " << *p << "\n";
+     // 1. Сортировка
+    std::cout << "1. Сортировка по просрочке:\n";
+    manager.SortByOverdue();
+    for (const auto& loan : manager.Loans()) {
+        std::cout << "  " << loan << "\n";
     }
 
-    // 4. Шаблонная функция с концептом
-    std::cout << "\n4. Шаблонная функция Percent\n";
-    std::cout << "  Percent(3, 12) = " << Percent(3, 12) << "%\n";
-    std::cout << "  Percent(1.5, 6.0) = " << Percent(1.5, 6.0) << "%\n";
+    // 2.  Поиск (find_if)
+   std::cout << "\n2. Первая просрочка:\n";
+    if (auto* loan = manager.FindFirstOverdue()) {
+        std::cout << "  " << *loan << "\n";
+    }
 
-    // 5.  Шаблонный класс с концептом
-    KitchenCatalog<DairyProduct> dairyCatalog{ "Молочный отдел" };
-    dairyCatalog.Add(std::make_unique<DairyProduct>("Сыр", 0.5, "45%"));
-    dairyCatalog.Add(std::make_unique<DairyProduct>("Кефир", 1.0, "1%"));
 
-    std::cout << "  В каталоге (DairyProduct): " << dairyCatalog.Size() << " шт.\n";
-    std::cout << "  Первый элемент: " << dairyCatalog[0].Describe() << "\n";
+    // 3. Копирование (copy_if)
+    std::cout << "\n3. Все невозвращённые просрочки:\n";
+    for (const auto& loan : manager.GetOverdueLoans()) {
+        std::cout << "  " << loan << "\n";
+    }
 
-    KitchenCatalog<BaseProduct> generalCatalog{ "Общий склад" };
-    generalCatalog.TakeAll(dairyCatalog); // Перемещаем всё из dairy в general
-    std::cout << "  После переноса: в общем " << generalCatalog.Size() << ", в молочном " << dairyCatalog.Size() << "\n";
+    // 4. Преобразование (transform)
+   std::cout << "\n4. Штрафы по выдачам:\n";
+    auto fines = manager.GetAllFines();
+    std::cout << "  Общая сумма штрафов: " << KitchenManager::TotalFines(fines) << "\n";
+
+    // 5.  any_of
+    std::cout << "\n5. Есть ли должник > 30 дней? "
+              << (manager.HasBigDebtor() ? "Да" : "Нет") << "\n";
+
+    // 6. max_element
+    std::cout << "\n6. Худшая просрочка:\n";
+    if (auto* worst = manager.GetWorstLoan()) {
+        std::cout << "  " << *worst << "\n";
+    }
+
+    // 7. Удаление (remove_if + erase)
+    std::cout << "\n7. Удаляем возвращённые:\n";
+    manager.RemoveReturned();
+    std::cout << "  Осталось выдач: " << manager.Loans().size() << "\n";
+
+    // 8. Представления (views::filter + transform)
+    std::cout << "\n8. Должники с просрочкой > 10 дней:\n";
+    for (const auto& name : manager.DebtorNames()) {
+        std::cout << "  " << name << "\n";
+    }
+
+    // 9. Захват переменных
+    std::cout << "\n9. Захват переменных:\n";
+    int limit = 10;
+    auto byValue = [limit](const Loan& l) { return l.overdueDays > limit; };
+    auto byReference = [&limit](const Loan& l) { return l.overdueDays > limit; };
+    limit = 30;
+    std::cout << "  По значению (limit=10): " << std::ranges::count_if(manager.Loans(), byValue) << " шт.\n";
+    std::cout << "  По ссылке (limit=30):   " << std::ranges::count_if(manager.Loans(), byReference) << " шт.\n";
+
+    // 10. std::function в поле (смена поведения)
+    std::cout << "\n10. Смена политики штрафа:\n";
+    std::cout << "  До смены (10 руб/день): " << manager.FineFor({ "Тест", "Тест", 12, false }) << "\n";
+    manager.SetPolicy([](int days) { return Rubles{ 5 } * days; });
+    std::cout << "  После смены (5 руб/день): " << manager.FineFor({ "Тест", "Тест", 12, false }) << "\n";
+
+    // 11. std::variant + std::visit
+    std::cout << "\n11. Оплата (std::variant):\n";
+    std::vector<Payment> payments{
+        Cash{ Rubles{ 120 } },
+        Card{ Rubles{ 400 }, "4421" },
+        Bonus{ "сотрудник" }
+    };
+    for (const auto& p : payments) {
+        std::visit(Overloaded{
+            [](const Cash& c) { std::cout << "  наличными " << c.amount << "\n"; },
+            [](const Card& c) { std::cout << "  картой *" << c.lastDigits << " " << c.amount << "\n"; },
+            [](const Bonus& b) { std::cout << "  списан: " << b.reason << "\n"; }
+        }, p);
+    }
+
+    // 12. Обобщённая лямбда
+    std::cout << "\n12. Обобщённая лямбда:\n";
+    auto printContainer = [](const auto& container) {
+        for (const auto& item : container) std::cout << "  " << item << "\n";
+    };
+    std::cout << "  Вектор выдач:\n";
+    printContainer(manager.Loans());
+    std::cout << "  Массив тарифов:\n";
+    printContainer(manager.DailyFines());
+
+    // 13. Очередь и остатки
+    manager.PrintWaitlist();
+    manager.PrintStock();
+
 
     std::cout << "\nПрограмма завершена\n";
     return 0;
