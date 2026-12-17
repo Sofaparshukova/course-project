@@ -1,68 +1,92 @@
-using System;
-using System.Collections.Generic;
+
 using Kitchen;
 
-class Program
+Console.WriteLine("\nЛАБА 7. Часть 2 - Контейнеры, лямбды\n");
+var manager = new KitchenManager();
+manager.AddLoan(new Loan { User = "Иванов", Product = "Молоко", OverdueDays = 0, Returned = true });
+manager.AddLoan(new Loan { User = "Петров", Product = "Кефир", OverdueDays = 12, Returned = false });
+manager.AddLoan(new Loan { User = "Сидорова", Product = "Сыр", OverdueDays = 40, Returned = false });
+manager.AddLoan(new Loan { User = "Козлов", Product = "Мясо", OverdueDays = 2, Returned = false });
+
+// 1.  Сортировка
+Console.WriteLine("1. Сортировка по просрочке:");
+manager.SortByOverdue();
+foreach (var l in manager.Loans) Console.WriteLine("  " + l);
+
+// 2.Поиск
+Console.WriteLine("\n2. Первая просрочка:");
+var first = manager.FindFirstOverdue();
+if (first != null) Console.WriteLine("  " + first);
+
+// 3. Все невозвращённые просрочки:
+Console.WriteLine("\n3. Все невозвращённые просрочки:");
+foreach (var l in manager.GetOverdueLoans()) Console.WriteLine("  " + l);
+
+// 4.штрафы
+Console.WriteLine("\n4. Штрафы:");
+var fines = manager.GetAllFines();
+Console.WriteLine("  Сумма: " + KitchenManager.TotalFines(fines.ToArray()));
+
+// 5. Есть должник > 30 дней
+Console.WriteLine("\n5. Есть должник > 30 дней? " + (manager.HasBigDebtor() ? "Да" : "Нет"));
+
+// 6. Худшая просрочка
+Console.WriteLine("\n6. Худшая просрочка:");
+var worst = manager.GetWorstLoan();
+if (worst != null) Console.WriteLine("  " + worst);
+
+// 7. Удаляем возвращённые
+Console.WriteLine("\n7. Удаляем возвращённые:");
+manager.RemoveReturned();
+Console.WriteLine("  Осталось: " + manager.Loans.Count);
+
+// 8. Должники
+Console.WriteLine("\n8. Должники > 10 дней:");
+foreach (var name in manager.DebtorNames()) Console.WriteLine("  " + name);
+
+// 9. Захват переменной 
+Console.WriteLine("\n9. Захват переменной:");
+int limit = 10;
+Func<Loan, bool> byRef = l => l.OverdueDays > limit;
+limit = 30;
+Console.WriteLine("  Просрочка > 30: " + manager.Loans.Count(byRef) + " шт.");
+
+// 10. смена политики
+Console.WriteLine("\n10. Смена политики штрафа:");
+var testLoan = new Loan { OverdueDays = 12 };
+Console.WriteLine("  До: " + manager.FineFor(testLoan));
+manager.SetPolicy(days => new Rubles(5 * days));
+Console.WriteLine("  После: " + manager.FineFor(testLoan));
+
+// 11. Оплата 
+Console.WriteLine("\n11. Оплата:");
+var payments = new List<Payment>
 {
-    // 1. Поиск по имени
-    static BaseProduct? FindProduct(List<BaseProduct> products, string name)
+    new Cash(new Rubles(120)),
+    new Card(new Rubles(400), "4421"),
+    new Bonus("сотрудник")
+};
+foreach (var p in payments)
+{
+    switch (p)
     {
-        return products.Find(p => p.Name == name);
-    }
-
-    // 2. Поиск по ID
-    static BaseProduct? FindProduct(List<BaseProduct> products, int id)
-    {
-        return products.Find(p => p.Id == id);
-    }
-
-    static void Main()
-    {
-        Console.OutputEncoding = System.Text.Encoding.UTF8;
-        Console.WriteLine(" ЛАБА 6. Часть 2 - Статический полиморфизм (C#)\n");
-
-        // 1.  ПЕРЕГРУЗКА МЕТОДОВ
-        Console.WriteLine("1. Перегрузка методов (поиск)");
-        var products = new List<BaseProduct>
-        {
-            new DairyProduct("Молоко", 2.0, "3.2%"),
-            new MeatProduct("Говядина", 1.5, "Россия")
-        };
-
-        Console.WriteLine($"  Поиск по имени 'Говядина': {FindProduct(products, "Говядина")?.Name}");
-        Console.WriteLine($"  Поиск по ID 1: {FindProduct(products, 1)?.Name}");
-
-
-        // 2. ПЕРЕГРУЗКА ОПЕРАТОРОВ
-        Console.WriteLine("\n 2. Перегрузка операторов");
-        var fine = new Rubles(10);         // 10 руб.
-        var deposit = new Rubles(250, 50); // 250 руб. 50 коп.
-        var total = fine * 12 + deposit;
-
-        Console.WriteLine($"  Итог: {total}");
-        Console.WriteLine($"  fine < deposit: {fine < deposit}");
-        Console.WriteLine($"  fine == Rubles(10): {fine == new Rubles(10)}");
-
-
-        // 3. ОБОБЩЕННЫЙ МЕТОД С ОГРАНИЧЕНИЕМ
-        Console.WriteLine("\n3. Обобщенный метод Percent");
-        Console.WriteLine($"  Percent(3, 12) = {MoneyUtils.Percent(3, 12)}%");
-        Console.WriteLine($"  Percent(1.5, 6.0) = {MoneyUtils.Percent(1.5, 6.0)}%");
-
-        // 4.ОБОБЩЕННЫЙ КЛАСС С ОГРАНИЧЕНИЕМ
-       Console.WriteLine("\n 4. Обобщенный класс");
-        var dairyCatalog = new KitchenCatalog<DairyProduct>("Молочный отдел");
-        dairyCatalog.Add(new DairyProduct("Сыр", 0.5, "45%"));
-        dairyCatalog.Add(new DairyProduct("Кефир", 1.0, "1%"));
-
-        Console.WriteLine($"  В молочном отделе: {dairyCatalog.Size} шт.");
-        Console.WriteLine($"  Первый элемент: {dairyCatalog[0].Describe()}");
-
-        // Обобщенный метод внутри класса
-        var generalCatalog = new KitchenCatalog<IConsumable>("Общий склад");
-      
-       
-
-        Console.WriteLine("\nПрограмма завершена");
+        case Cash c: Console.WriteLine($"  наличными {c.Amount}"); break;
+        case Card card: Console.WriteLine($"  картой *{card.LastDigits} {card.Amount}"); break;
+        case Bonus b: Console.WriteLine($"  списан: {b.Reason}"); break;
     }
 }
+
+// 12. Обобщённый вывод
+Console.WriteLine("\n12. Обобщённый вывод контейнеров:");
+PrintContainer(manager.Loans);
+PrintContainer(KitchenManager.DailyFines);
+
+static void PrintContainer<T>(IEnumerable<T> items)
+{
+    foreach (var item in items) Console.WriteLine("  " + item);
+}
+
+manager.PrintWaitlist();
+manager.PrintStock();
+Console.WriteLine("\nПрограмма завершена");
+    
