@@ -1,0 +1,36 @@
+#pragma once
+#include "fridge.hpp"
+#include <set>
+#include <string>
+#include <vector>
+#include <utility>
+
+namespace kitchen {
+
+class Recipe {
+private:
+    std::string m_name;
+    std::vector<std::pair<std::string, double>> m_ingredients;
+    int m_timeMinutes;
+
+public:
+    Recipe(std::string name, std::vector<std::pair<std::string, double>> ingredients, int time)
+        : m_name{ std::move(name) }, m_ingredients{ std::move(ingredients) }, m_timeMinutes{ time } {}
+
+    const std::string& GetName() const { return m_name; }
+    int GetTime() const { return m_timeMinutes; }
+
+    bool CanCook(const Fridge& fridge) const {
+        for (const auto& [name, amount] : m_ingredients)
+            if (!fridge.Has(name, amount)) return false;
+        return true;
+    }
+
+    bool HasAllergen(const std::set<std::string>& allergies) const {
+        for (const auto& [name, amount] : m_ingredients)
+            if (allergies.count(name) > 0) return true;
+        return false;
+    }
+};
+
+} // namespace kitchen

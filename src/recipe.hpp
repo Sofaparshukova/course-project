@@ -1,28 +1,44 @@
 #pragma once
-
-#include "product.hpp"
+#include "storage.hpp"
+#include <string>
 #include <vector>
-#include <string_view>
-#include <memory>
+#include <utility>
 
 namespace kitchen {
 
 class Recipe {
 private:
     std::string m_name;
-    std::vector<std::weak_ptr<Product>> m_ingredients;
-    int m_cookingTimeMinutes;
+    std::vector<std::pair<std::string, double>> m_ingredients;
+    int m_timeMinutes;
+    std::string m_deviceName;
 
 public:
-    Recipe() = delete;
-    Recipe(std::string_view name, int cookingTimeMinutes);
-    ~Recipe();
+    Recipe(std::string name, std::vector<std::pair<std::string, double>> ingredients,
+           int time, std::string deviceName)
+        : m_name{ std::move(name) }, m_ingredients{ std::move(ingredients) },
+          m_timeMinutes{ time }, m_deviceName{ std::move(deviceName) } {}
 
-    void AddIngredient(const std::shared_ptr<Product>& product);
-    bool CanCook() const;
-    void ShowIngredients() const;
+    const std::string& GetName() const { return m_name; }
+    int GetTime() const { return m_timeMinutes; }
+    const std::string& GetDeviceName() const { return m_deviceName; }
 
-    std::string_view GetName() const { return m_name; }
+    const std::vector<std::pair<std::string, double>>& Ingredients() const {
+        return m_ingredients;
+    }
+
+    bool CanCook(const IStorage& fridge, const IStorage& cabinet) const {
+        for (const auto& [name, amount] : m_ingredients)
+            if (!fridge.Has(name, amount) && !cabinet.Has(name, amount)) return false;
+        return true;
+    }
+
+    std::vector<std::string> MissingIngredients(const IStorage& fridge, const IStorage& cabinet) const {
+        std::vector<std::string> missing;
+        for (const auto& [name, amount] : m_ingredients)
+            if (!fridge.Has(name, amount) && !cabinet.Has(name, amount)) missing.push_back(name);
+        return missing;
+    }
 };
 
 } // namespace kitchen

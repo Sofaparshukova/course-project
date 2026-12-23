@@ -8,18 +8,17 @@ namespace Kitchen
         private IIssuePolicy _policy;
         private bool _available = true;
 
-        // Вызов конструктора базового класса 
-        public DairyProduct(string name, double quantity, string fatContent, IIssuePolicy? policy = null)
+        public DairyProduct(string name, double quantity, string fatContent,
+                            IIssuePolicy? policy = null)
             : base(name, quantity)
         {
             FatContent = fatContent;
             _policy = policy ?? new StandardPolicy();
             Console.WriteLine($"DairyProduct(): {Name}");
         }
-        // Раннее связывание: скрывает BaseProduct.GetKind() new
+
         public new string GetKind() => "молочный продукт";
 
-        // Переопределение абстрактного свойства
         public override int ShelfLifeDays => 7;
 
         public override string Describe()
@@ -27,7 +26,6 @@ namespace Kitchen
 
         public override BaseProduct Clone() => (DairyProduct)MemberwiseClone();
 
-        // IConsumable
         public void Consume(string user)
         {
             if (!_available)
@@ -44,6 +42,5 @@ namespace Kitchen
 
         public void SetPolicy(IIssuePolicy policy) => _policy = policy;
         public string PolicyName => _policy.Name;
-    
     }
 }

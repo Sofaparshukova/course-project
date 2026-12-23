@@ -1,28 +1,62 @@
 #pragma once
-
-#include "product.hpp"
+#include "storage.hpp"
 #include <vector>
-#include <string_view>
+#include <memory>
+#include <stdexcept>
+#include <iostream>
 
 namespace kitchen {
 
-class Fridge {
+class Fridge : public IStorage {
 private:
-    static constexpr int MAX_CAPACITY = 10;
-    std::vector<Product> m_products;
-    std::string m_model;
+    double m_capacity;
+    double m_used{ 0.0 };
+    std::vector<std::unique_ptr<BaseProduct>> m_products;
 
 public:
-    Fridge() = delete;
-    explicit Fridge(std::string_view model);
-    ~Fridge();
+    explicit Fridge(double capacity) : m_capacity{ capacity } {}
 
-    bool AddProduct(std::string_view name, double quantity, int shelfLifeDays);
-    bool CookDish(std::string_view productName, double amount);
-    int CheckAllFreshness() const;
+    void Add(std::unique_ptr<BaseProduct> product) override {
+        if (m_used + product->GetQuantity() > m_capacity)
+            throw std::runtime_error("Холодильник переполнен");
+        m_used += product->GetQuantity();
+        m_products.push_back(std::move(product));
+    }
 
-    [[nodiscard]] std::string_view GetModel() const { return m_model; }
-    [[nodiscard]] int GetCount() const { return static_cast<int>(m_products.size()); }
+    bool Has(const std::string& name, double amount) const override {
+        for (const auto& p : m_products)
+            if (p->GetName() == name && p->GetQuantity() >= amount) return true;
+        return false;
+    }
+
+    void Use(const std::string& name, double amount) override {
+        for (auto& p : m_products) {
+            if (p->GetName() == name && p->GetQuantity() >= amount) {
+                p->Use(amount);
+                m_used -= amount;
+                return;
+            }
+        }
+    }
+
+    void CheckExpiry() override {
+        for (auto it = m_products.begin(); it != m_products.end(); ) {
+            if ((*it)->IsExpired()) {
+                std::cout << "  [просрочен] " << (*it)->GetName() << " — удалён\n";
+                m_used -= (*it)->GetQuantity();
+                it = m_products.erase(it);
+            } else ++it;
+        }
+    }
+
+    void Print() const override {
+        if (m_products.empty()) { std::cout << "  (холодильник пуст)\n"; return; }
+        for (const auto& p : m_products)
+            std::cout << "  " << p->Describe() << "\n";
+        std::cout << "  Занято: " << m_used << " / " << m_capacity << " кг\n";
+    }
+
+    int Count() const override { return (int)m_products.size(); }
 };
 
 } // namespace kitchen
