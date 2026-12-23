@@ -1,9 +1,13 @@
-#include "src/loan.hpp"
-#include "src/payment_variant.hpp"
 #include "src/kitchen_manager.hpp"
+#include "src/base_product.hpp"
+#include "src/dairy_product.hpp"
+#include "src/meat_product.hpp"
+#include "src/kefir_product.hpp"
+#include "src/flour_product.hpp"
+#include "src/coffee_product.hpp"
 #include <iostream>
+#include <memory>
 #include <vector>
-#include <variant>
 #include <windows.h>
 
 using namespace kitchen;
@@ -12,105 +16,110 @@ int main() {
     SetConsoleCP(1251);
     SetConsoleOutputCP(1251);
 
-    std::cout << "ЛАБА 7. Часть 1 - Контейнеры, алгоритмы, лямбды\n\n";
+    KitchenManager manager;
 
-     KitchenManager manager;
-    manager.AddLoan({ "Иванов", "Молоко", 0, true });
-    manager.AddLoan({ "Петров", "Кефир", 12, false });
-    manager.AddLoan({ "Сидорова", "Сыр", 40, false });
-    manager.AddLoan({ "Козлов", "Мясо", 2, false });
+    auto milk = std::make_unique<DairyProduct>("Молоко", 2.0, "3.2%");
+    milk->SetExpiryDays(5);
+    manager.FridgeRef().Add(std::move(milk));
 
-     // 1. Сортировка
-    std::cout << "1. Сортировка по просрочке:\n";
-    manager.SortByOverdue();
-    for (const auto& loan : manager.Loans()) {
-        std::cout << "  " << loan << "\n";
+    auto beef = std::make_unique<MeatProduct>("Говядина", 1.5, "Россия");
+    beef->SetExpiryDays(3);
+    manager.FridgeRef().Add(std::move(beef));
+
+    auto kefir = std::make_unique<KefirProduct>("Кефир", 1.0);
+    kefir->SetExpiryDays(7);
+    manager.FridgeRef().Add(std::move(kefir));
+
+    auto flour = std::make_unique<FlourProduct>("Мука", 1.0);
+    manager.CabinetRef().Add(std::move(flour));
+
+    auto coffee = std::make_unique<CoffeeProduct>("Кофе", 0.5);
+    manager.CabinetRef().Add(std::move(coffee));
+
+    manager.AddRecipe(std::make_unique<Recipe>("Блины",
+        std::vector<std::pair<std::string, double>>{{"Молоко", 0.5}, {"Мука", 0.3}}, 20, "Духовка"));
+    manager.AddRecipe(std::make_unique<Recipe>("Кофе",
+        std::vector<std::pair<std::string, double>>{{"Кофе", 0.02}}, 5, "Кофеварка"));
+
+    manager.AddUser(User("Иванов", Role::eGuest));
+    manager.AddUser(User("Петров", Role::eChef));
+    manager.AddUser(User("Сидоров", Role::eStaff));
+
+    int choice = 0;
+    while (true) {
+        std::cout << "\n===== УМНАЯ КУХНЯ =====\n";
+        std::cout << "1. Показать холодильник\n";
+        std::cout << "2. Проверить сроки годности\n";
+        std::cout << "3. Добавить продукт\n";
+        std::cout << "4. Показать рецепты\n";
+        std::cout << "5. Приготовить блюдо\n";
+        std::cout << "6. Показать технику\n";
+        std::cout << "7. Показать пользователей\n";
+        std::cout << "8. Создать пользователя\n";
+        std::cout << "9. Показать список покупок\n";
+        std::cout << "10. Показать шкаф\n";
+        std::cout << "11. Выход\n";
+        std::cout << "Выбор: ";
+        std::cin >> choice;
+
+        switch (choice) {
+            case 1: manager.PrintFridge(); break;
+            case 2: manager.CheckExpiry(); break;
+            case 3: {
+                std::cout << "Тип (1-молочный, 2-мясной, 3-кефир, 4-мука, 5-кофе): ";
+                int type; std::cin >> type;
+                std::string name; double qty; int expiry;
+                std::cout << "Название: "; std::cin >> name;
+                std::cout << "Количество: "; std::cin >> qty;
+                std::cout << "Срок (дней): "; std::cin >> expiry;
+                if (type == 1) {
+                    std::string fat; std::cout << "Жирность: "; std::cin >> fat;
+                    auto p = std::make_unique<DairyProduct>(name, qty, fat);
+                    p->SetExpiryDays(expiry);
+                    manager.FridgeRef().Add(std::move(p));
+                } else if (type == 2) {
+                    std::string origin; std::cout << "Происхождение: "; std::cin >> origin;
+                    auto p = std::make_unique<MeatProduct>(name, qty, origin);
+                    p->SetExpiryDays(expiry);
+                    manager.FridgeRef().Add(std::move(p));
+                } else if (type == 3) {
+                    auto p = std::make_unique<KefirProduct>(name, qty);
+                    p->SetExpiryDays(expiry);
+                    manager.FridgeRef().Add(std::move(p));
+                } else if (type == 4) {
+                    auto p = std::make_unique<FlourProduct>(name, qty);
+                    manager.CabinetRef().Add(std::move(p));
+                } else {
+                    auto p = std::make_unique<CoffeeProduct>(name, qty);
+                    manager.CabinetRef().Add(std::move(p));
+                }
+                break;
+            }
+            case 4: manager.PrintRecipes(); break;
+            case 5: {
+                std::cout << "Пользователь: "; std::string user; std::cin >> user;
+                std::cout << "Рецепт: "; std::string recipe; std::cin >> recipe;
+                std::cout << "Техника (0-духовка, 1-кофеварка): "; int dev; std::cin >> dev;
+                manager.CookDish(user, recipe, dev);
+                break;
+            }
+            case 6: manager.PrintDevices(); break;
+            case 7: manager.PrintUsers(); break;
+            case 8: {
+                std::cout << "Имя: "; std::string name; std::cin >> name;
+                std::cout << "Роль (1-гость, 2-повар, 3-сотрудник, 4-кладовщик): ";
+                int r; std::cin >> r;
+                Role role = Role::eGuest;
+                if (r == 2) role = Role::eChef;
+                else if (r == 3) role = Role::eStaff;
+                else if (r == 4) role = Role::eStorekeeper;
+                manager.AddUser(User(name, role));
+                break;
+            }
+            case 9: manager.PrintShopping(); break;
+            case 10: manager.PrintCabinet(); break;
+            case 11: return 0;
+            default: std::cout << "  Неверный выбор\n";
+        }
     }
-
-    // 2.  Поиск (find_if)
-   std::cout << "\n2. Первая просрочка:\n";
-    if (auto* loan = manager.FindFirstOverdue()) {
-        std::cout << "  " << *loan << "\n";
-    }
-
-
-    // 3. Копирование (copy_if)
-    std::cout << "\n3. Все невозвращённые просрочки:\n";
-    for (const auto& loan : manager.GetOverdueLoans()) {
-        std::cout << "  " << loan << "\n";
-    }
-
-    // 4. Преобразование (transform)
-   std::cout << "\n4. Штрафы по выдачам:\n";
-    auto fines = manager.GetAllFines();
-    std::cout << "  Общая сумма штрафов: " << KitchenManager::TotalFines(fines) << "\n";
-
-    // 5.  any_of
-    std::cout << "\n5. Есть ли должник > 30 дней? "
-              << (manager.HasBigDebtor() ? "Да" : "Нет") << "\n";
-
-    // 6. max_element
-    std::cout << "\n6. Худшая просрочка:\n";
-    if (auto* worst = manager.GetWorstLoan()) {
-        std::cout << "  " << *worst << "\n";
-    }
-
-    // 7. Удаление (remove_if + erase)
-    std::cout << "\n7. Удаляем возвращённые:\n";
-    manager.RemoveReturned();
-    std::cout << "  Осталось выдач: " << manager.Loans().size() << "\n";
-
-    // 8. Представления (views::filter + transform)
-    std::cout << "\n8. Должники с просрочкой > 10 дней:\n";
-    for (const auto& name : manager.DebtorNames()) {
-        std::cout << "  " << name << "\n";
-    }
-
-    // 9. Захват переменных
-    std::cout << "\n9. Захват переменных:\n";
-    int limit = 10;
-    auto byValue = [limit](const Loan& l) { return l.overdueDays > limit; };
-    auto byReference = [&limit](const Loan& l) { return l.overdueDays > limit; };
-    limit = 30;
-    std::cout << "  По значению (limit=10): " << std::ranges::count_if(manager.Loans(), byValue) << " шт.\n";
-    std::cout << "  По ссылке (limit=30):   " << std::ranges::count_if(manager.Loans(), byReference) << " шт.\n";
-
-    // 10. std::function в поле (смена поведения)
-    std::cout << "\n10. Смена политики штрафа:\n";
-    std::cout << "  До смены (10 руб/день): " << manager.FineFor({ "Тест", "Тест", 12, false }) << "\n";
-    manager.SetPolicy([](int days) { return Rubles{ 5 } * days; });
-    std::cout << "  После смены (5 руб/день): " << manager.FineFor({ "Тест", "Тест", 12, false }) << "\n";
-
-    // 11. std::variant + std::visit
-    std::cout << "\n11. Оплата (std::variant):\n";
-    std::vector<Payment> payments{
-        Cash{ Rubles{ 120 } },
-        Card{ Rubles{ 400 }, "4421" },
-        Bonus{ "сотрудник" }
-    };
-    for (const auto& p : payments) {
-        std::visit(Overloaded{
-            [](const Cash& c) { std::cout << "  наличными " << c.amount << "\n"; },
-            [](const Card& c) { std::cout << "  картой *" << c.lastDigits << " " << c.amount << "\n"; },
-            [](const Bonus& b) { std::cout << "  списан: " << b.reason << "\n"; }
-        }, p);
-    }
-
-    // 12. Обобщённая лямбда
-    std::cout << "\n12. Обобщённая лямбда:\n";
-    auto printContainer = [](const auto& container) {
-        for (const auto& item : container) std::cout << "  " << item << "\n";
-    };
-    std::cout << "  Вектор выдач:\n";
-    printContainer(manager.Loans());
-    std::cout << "  Массив тарифов:\n";
-    printContainer(manager.DailyFines());
-
-    // 13. Очередь и остатки
-    manager.PrintWaitlist();
-    manager.PrintStock();
-
-
-    std::cout << "\nПрограмма завершена\n";
-    return 0;
 }

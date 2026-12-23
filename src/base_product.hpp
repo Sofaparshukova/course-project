@@ -12,9 +12,10 @@ private:
     int m_id;
     std::string m_name;
     double m_quantity;
+    int m_expiryDays{ 0 };
 
 protected:
-        std::string Header() const;
+    std::string Header() const;
 
 public:
     BaseProduct(std::string_view name, double quantity);
@@ -27,20 +28,21 @@ public:
     std::string GetKind() const { return "продукт"; }
 
     virtual int GetShelfLifeDays() const = 0;
-
-  
     virtual std::string Describe() const;
-
     virtual std::unique_ptr<BaseProduct> Clone() const = 0;
 
     int GetId() const { return m_id; }
     std::string_view GetName() const { return m_name; }
     double GetQuantity() const { return m_quantity; }
     void SetQuantity(double q) { m_quantity = q; }
+    void Use(double amount) { m_quantity -= amount; }
 
-    
+    int GetExpiryDays() const { return m_expiryDays; }
+    void SetExpiryDays(int days) { m_expiryDays = days; }
+    bool IsExpired() const { return m_expiryDays <= 0; }
+
     static int NextId() { return ++m_lastId; }
     static int GetTotalCount() { return m_lastId; }
 };
 
-} 
+}
