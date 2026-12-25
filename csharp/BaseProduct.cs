@@ -2,51 +2,46 @@ using System;
 
 namespace Kitchen
 {
-    // Абстрактный класс
     public abstract class BaseProduct : IComparable<BaseProduct>
     {
-        // Статическое поле
         private static int _lastId = 0;
 
         public int Id { get; }
         public string Name { get; }
-        public double Quantity { get; protected set; }
+        public double Quantity { get; set; }
 
-        // Защищённое свойство
+        private int _expiryDays = 0;
+        public int ExpiryDays => _expiryDays;
+        public void SetExpiryDays(int days) => _expiryDays = days;
+        public bool IsExpired => _expiryDays <= 0;
+
+        public void Use(double amount) => Quantity -= amount;
+
         protected string Header => $"{Name} (id={Id})";
 
         protected BaseProduct(string name, double quantity)
         {
+            if (quantity < 0)
+                throw new ArgumentException("количество не может быть отрицательным", nameof(quantity));
+
             Id = NextId();
             Name = name;
             Quantity = quantity;
-
-           if (quantity < 0)
-                throw new ArgumentException("количество не может быть отрицательным", nameof(quantity));
-
             Console.WriteLine($"BaseProduct(): {Name} (id={Id})");
         }
 
-        // Статический метод
         public static int NextId() => ++_lastId;
         public static int GetTotalCount() => _lastId;
 
-        // Невиртуальный метод — раннее связывание.
         public string GetKind() => "продукт";
 
-        // Абстрактный метод
         public abstract int ShelfLifeDays { get; }
-
-        // Виртуальный метод
         public virtual string Describe() => $"{Header}, срок хранения {ShelfLifeDays} дн.";
-
-        // Абстрактный метод для клонирования
         public abstract BaseProduct Clone();
 
-         public int CompareTo(BaseProduct? other)
+        public int CompareTo(BaseProduct? other)
             => string.Compare(Name, other?.Name, StringComparison.CurrentCulture);
 
-        // Сравнение по содержимому.
         public override bool Equals(object? obj)
             => obj is BaseProduct other && Id == other.Id && Name == other.Name;
 
@@ -54,5 +49,20 @@ namespace Kitchen
 
         protected BaseProduct ShallowCopy() => (BaseProduct)MemberwiseClone();
     }
-    
+
+    public class FlourProduct : BaseProduct
+    {
+        public FlourProduct(string name, double quantity) : base(name, quantity) { }
+        public override int ShelfLifeDays => 180;
+        public override string Describe() => base.Describe() + ", мука (шкаф)";
+        public override BaseProduct Clone() => (FlourProduct)MemberwiseClone();
+    }
+
+    public class CoffeeProduct : BaseProduct
+    {
+        public CoffeeProduct(string name, double quantity) : base(name, quantity) { }
+        public override int ShelfLifeDays => 365;
+        public override string Describe() => base.Describe() + ", кофе (шкаф)";
+        public override BaseProduct Clone() => (CoffeeProduct)MemberwiseClone();
+    }
 }
